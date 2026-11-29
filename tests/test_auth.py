@@ -43,3 +43,17 @@ def test_username_is_not_masked():
     assert '"u"' in ev.response_body_excerpt
     assert "alice_long" in ev.response_body_excerpt
     assert "hunter2-long" not in ev.response_body_excerpt
+
+
+@respx.mock
+def test_login_without_token_warns(capsys):
+    respx.post(f"{BASE}/login").mock(return_value=httpx.Response(200, json={}))
+    client = HttpClient(Scope.from_targets([BASE]), rate_limit_per_sec=0)
+    try:
+        ids = build_identities(
+            BASE, {"user_a": {"type": "login", "login": {"path": "/login", "json": {}}}}, client
+        )
+    finally:
+        client.close()
+    assert ids["user_a"].headers == {}
+    assert "login for user_a returned no token (HTTP 200, token_field='auth_token')" in capsys.readouterr().err

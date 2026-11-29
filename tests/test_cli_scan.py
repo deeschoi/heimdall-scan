@@ -7,6 +7,7 @@ import pytest
 import respx
 from click.testing import CliRunner
 
+from heimdall.checks import Check
 from heimdall.cli import main
 
 BASE = "http://127.0.0.1:8000"
@@ -102,3 +103,32 @@ def test_suite_without_flags_unchanged(suite_file):
     assert counts == {"spec": 1, "sqli": 1, "register": 1, "debug": 1}
     assert json.loads(result.stdout)["target"] == BASE
 
+
+
+class _Boom(Check):
+    id = "boom"
+
+    def run(self, ctx):
+        raise RuntimeError("check exploded")
+
+
+@pytest.fixture
+def boom(monkeypatch):
+    from heimdall import engine
+    real = engine.get_check
+    monkeypatch.setattr(engine, "get_check", lambda cid: _Boom() if cid == "boom" else real(cid))
+
+
+@respx.mock
+def test_fail_on_exits_3_when_a_check_errors(boom):
+    _mock(BASE)
+    result = _scan("--target", BASE, "--check", "boom", "--fail-on", "high")
+    assert result.exit_code == 3, result.output
+
+
+@respx.mock
+def test_no_fail_on_keeps_exit_0_when_a_check_errors(boom):
+    _mock(BASE)
+    result = _scan("--target", BASE, "--check", "boom")
+    assert result.exit_code == 0, result.output
+    assert "1 check(s) did not run to completion: boom" in result.stderr

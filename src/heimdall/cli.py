@@ -104,7 +104,7 @@ def main() -> None:
 @click.option("--rate-limit", default=20.0, help="Max requests/second.")
 @click.option("--baseline", type=click.Path(exists=True), help="Prior JSON report; only report NEW findings.")
 @click.option("--accepted-risk", type=click.Path(exists=True), help="YAML register; drop non-expired accepted findings before reporting/fail-on.")
-@click.option("--fail-on", "fail_on_sev", type=click.Choice(["info", "low", "medium", "high", "critical"]), help="Exit 2 if any finding at/above this severity.")
+@click.option("--fail-on", "fail_on_sev", type=click.Choice(["info", "low", "medium", "high", "critical"]), help="Exit 2 if any finding at/above this severity; exit 3 if a check errored.")
 @click.option("--verbose", is_flag=True, help="Print each payload, secret guess, and request.")
 @click.option("--quiet", is_flag=True, help="Suppress the live scan transcript.")
 def scan_cmd(target, suite_name, openapi, checks, fmt, out, scope_hosts, allow_public, unsafe, insecure, rate_limit, baseline, accepted_risk, fail_on_sev, verbose, quiet):
@@ -112,6 +112,7 @@ def scan_cmd(target, suite_name, openapi, checks, fmt, out, scope_hosts, allow_p
     load_builtin_checks()
     log = None if quiet else TraceLog(err, verbose=verbose)
     on_trace = None if log is None else log
+    errors: list[str] = []
     try:
         if suite_name:
             suite = _resolve_suite(suite_name)
@@ -131,7 +132,7 @@ def scan_cmd(target, suite_name, openapi, checks, fmt, out, scope_hosts, allow_p
             findings = scan_suite(
                 suite, scope_hosts=list(scope_hosts), allow_public=allow_public,
                 unsafe=unsafe, rate_limit=rate_limit, verify_tls=not insecure,
-                on_trace=on_trace,
+                on_trace=on_trace, errors=errors,
             )
         else:
             if not target:
@@ -141,7 +142,7 @@ def scan_cmd(target, suite_name, openapi, checks, fmt, out, scope_hosts, allow_p
             findings = scan(
                 target, chosen, openapi=openapi, scope_hosts=list(scope_hosts),
                 allow_public=allow_public, unsafe=unsafe, rate_limit=rate_limit,
-                verify_tls=not insecure, on_trace=on_trace,
+                verify_tls=not insecure, on_trace=on_trace, errors=errors,
             )
     except (ScanError, ScopeError) as exc:
         raise click.ClickException(str(exc)) from exc
@@ -161,6 +162,10 @@ def scan_cmd(target, suite_name, openapi, checks, fmt, out, scope_hosts, allow_p
             click.echo(report)
 
     _print_summary(findings, target)
+    if errors:
+        err.print(f"[red]{len(errors)} check(s) did not run to completion: {', '.join(errors)}[/red]")
+    if errors and fail_on_sev:
+        sys.exit(3)  # "could not test" outranks the severity gate
     if fail_on_sev and fail_on(findings, fail_on_sev):
         sys.exit(2)
 
@@ -303,7 +308,7 @@ def explain(report, fingerprint):
 @click.option("--src", "src_dir", default=".", type=click.Path(exists=True), help="Source directory to scan.")
 @click.option("--format", "fmt", default="md", type=click.Choice(["json", "sarif", "md", "markdown"]))
 @click.option("--out", type=click.Path(), help="Write report to a file instead of stdout.")
-@click.option("--fail-on", "fail_on_sev", type=click.Choice(["info", "low", "medium", "high", "critical"]), help="Exit 2 if any finding at/above this severity.")
+@click.option("--fail-on", "fail_on_sev", type=click.Choice(["info", "low", "medium", "high", "critical"]), help="Exit 2 if any finding at/above this severity; exit 3 if a check errored.")
 def sast_cmd(rules_dir, src_dir, fmt, out, fail_on_sev):
     """Run Semgrep's Heimdall rules over source and emit findings (same schema as scan)."""
     from heimdall.sast import SastError, scan_source

@@ -255,6 +255,14 @@ heimdall gate vulnapp.json --accepted-risk accepted-risk.yml --fail-on high
 heimdall gate vulnapp.json --baseline prior.json --fail-on high   # PR delta
 ```
 
+`heimdall scan` exit codes:
+
+| Code | Meaning |
+|---|---|
+| 0 | OK (no finding at/above `--fail-on`, or `--fail-on` not set) |
+| 2 | a finding at or above `--fail-on` |
+| 3 | a check errored or was blocked while `--fail-on` is set (the scan could not test everything) |
+
 ## Adding a benchmark
 
 1. Run the target in Docker; add a service to `benchmarks/compose.yml`.

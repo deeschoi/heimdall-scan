@@ -10,6 +10,7 @@ built by :func:`build_identities`, so no target-specific code lives here.
 
 from __future__ import annotations
 
+import sys
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
@@ -30,6 +31,7 @@ class Identity:
 
 def _register_and_login(
     base_url: str,
+    name: str,
     spec: dict[str, Any],
     client: HttpClient,
 ) -> Identity:
@@ -74,10 +76,18 @@ def _register_and_login(
     except Exception:
         token = None
 
+    if not token:
+        # Not fatal (the identity falls back to anonymous), but a scan that needed it can't test.
+        print(
+            f"[warn] login for {name} returned no token "
+            f"(HTTP {resp.status_code}, token_field={token_field!r})",
+            file=sys.stderr,
+        )
+
     header_name = login.get("header", "Authorization")
     prefix = login.get("prefix", "Bearer ")
     headers = {header_name: f"{prefix}{token}"} if token else {}
-    return Identity(name=spec.get("name", "user"), headers=headers, token=token)
+    return Identity(name=name, headers=headers, token=token)
 
 
 def _dig(data: Any, dotted: str) -> Any:
@@ -110,7 +120,7 @@ def build_identities(
     for name, cfg in auth_cfg.items():
         kind = cfg.get("type", "login")
         if kind == "login":
-            ident = _register_and_login(base_url, cfg, client)
+            ident = _register_and_login(base_url, name, cfg, client)
         elif kind == "bearer":
             header = cfg.get("header", "Authorization")
             prefix = cfg.get("prefix", "Bearer ")
