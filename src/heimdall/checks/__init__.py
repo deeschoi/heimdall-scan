@@ -41,6 +41,11 @@ def replay_headers(headers: Optional[dict[str, str]]) -> dict[str, str]:
     return {k: v for k, v in (headers or {}).items() if k.lower() not in _HOP_HEADERS}
 
 
+def replay_request_headers(ev, ctx) -> dict[str, str]:
+    """Stored evidence headers, then the operator's --header values on top."""
+    return {**replay_headers(ev.request_headers), **ctx.extras.get("replay_headers", {})}
+
+
 @dataclass
 class TraceEvent:
     """One line of the scan transcript.
@@ -152,7 +157,7 @@ class Check:
         resp = ctx.client.request(
             ev.request_method,
             ev.request_url,
-            headers=replay_headers(ev.request_headers),
+            headers=replay_request_headers(ev, ctx),
             content=ev.request_body,
         )
         return self.oracle(resp.status_code, resp.text)

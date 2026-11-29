@@ -123,17 +123,29 @@ def test_replay_reconfirms_then_goes_quiet_once_patched(make_ctx):
     check = BolaCheck()
     ctx = _ctx(make_ctx)
 
+    def authed_read(request):
+        # Like vulnapp's /api/notes/{id}: anonymous reads are refused.
+        if request.headers.get("authorization") != "Bearer TOK-B":
+            return httpx.Response(401, json={"detail": "login required"})
+        return httpx.Response(200, json={"secret": CANARY})
+
     with respx.mock:
         respx.post(f"{BASE}/invoices").mock(return_value=httpx.Response(201))
         respx.get(f"{BASE}/invoices/1").mock(
             return_value=httpx.Response(200, json={"secret": CANARY})
         )
         finding = check.run(ctx)[0]
-        assert check.replay(finding, ctx) is True
+
+    # Evidence drops Authorization, so replay needs the operator's --header.
+    with respx.mock:
+        respx.get(f"{BASE}/invoices/1").mock(side_effect=authed_read)
+        assert check.replay(finding, make_ctx()) is False
+        authed = make_ctx(extras={"replay_headers": {"Authorization": "Bearer TOK-B"}})
+        assert check.replay(finding, authed) is True
 
     # Same finding, ownership check now in place: replay must not re-confirm.
     with respx.mock:
         respx.get(f"{BASE}/invoices/1").mock(
             return_value=httpx.Response(403, json={"detail": "forbidden"})
         )
-        assert check.replay(finding, ctx) is False
+        assert check.replay(finding, authed) is False

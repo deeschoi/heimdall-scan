@@ -151,6 +151,7 @@ heimdall scan --suite vampi --format json --out o.json  # machine / baseline
 heimdall replay o.json --target http://127.0.0.1:5001  # re-confirm each finding (GET only)
 heimdall replay o.json --target http://127.0.0.1:5001 --allow-post  # also replay POST
 heimdall replay o.json --target http://127.0.0.1:5001 --unsafe      # every method, PUT/DELETE/PATCH included
+heimdall replay o.json --target http://127.0.0.1:8000 --header "Authorization: Bearer $TOKEN"  # re-confirm findings that need a login
 heimdall explain o.json <fingerprint>                   # evidence for one finding
 heimdall gate o.json --accepted-risk accepted-risk.yml --fail-on high
 ```
