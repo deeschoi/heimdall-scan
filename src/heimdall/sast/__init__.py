@@ -64,7 +64,8 @@ def _finding_from_result(result: dict[str, Any], index) -> Finding:
     path = result["path"]
     line = result["start"]["line"]
     resolved = index.resolve(path, line)
-    method, path_template = resolved if resolved else ("UNKNOWN", "")
+    # Unresolved: key by file (not line) so fingerprints stay distinct per file but stable when lines move.
+    method, path_template = resolved if resolved else ("UNKNOWN", path)
 
     location = f"{path}:{line}"
     snippet = extra.get("lines", "").strip()

@@ -49,10 +49,25 @@ def test_severity_falls_back_to_semgrep_severity():
     assert f.severity == Severity.MEDIUM
 
 
-def test_unresolvable_route_yields_unknown_method_and_empty_path():
-    f = sast._finding_from_result(_result(line=999), _index())
+def test_unresolvable_route_yields_unknown_method_and_file_path():
+    result = _result(line=999)
+    f = sast._finding_from_result(result, _index())
     assert f.method == "UNKNOWN"
-    assert f.path_template == ""
+    assert f.path_template == result["path"]
+
+
+def test_unresolved_hits_in_different_files_have_distinct_fingerprints():
+    a, b = _result(line=999), _result(line=999)
+    b["path"] = "other.py"
+    fa, fb = (sast._finding_from_result(r, _index()) for r in (a, b))
+    assert fa.fingerprint != fb.fingerprint
+    # Same file, moved line: fingerprint is stable.
+    assert fa.fingerprint == sast._finding_from_result(_result(line=500), _index()).fingerprint
+
+
+def test_resolved_hit_fingerprint_unchanged():
+    result = _result(rule_id="mass-assignment-privileged-field", cwe="CWE-915", line=1)
+    assert sast._finding_from_result(result, _index()).fingerprint == "c88d960ee0d5"
 
 
 def test_resolvable_route_fills_method_and_path():
