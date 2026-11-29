@@ -14,6 +14,10 @@ permissions:
   actions: read
   security-events: write
 
+defaults:
+  run:
+    shell: bash   # explicit bash => GitHub uses -eo pipefail, so `heimdall eval | tee` keeps eval's exit code
+
 jobs:
   vulnapp:
     runs-on: ubuntu-latest
