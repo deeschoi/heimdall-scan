@@ -96,3 +96,38 @@ def test_replay_prints_report_fields_literally(tmp_path):
     result = CliRunner().invoke(main, ["replay", report, "--target", BASE])
     assert "[green]CONFIRMED[/green]" in result.output
     assert "\x1b" not in result.output
+
+
+@respx.mock
+def test_replay_sends_operator_header(tmp_path):
+    def leak_if_authed(request):
+        if request.headers.get("authorization") == "Bearer secret-tok":
+            return httpx.Response(200, json={"password": "hunter2"})
+        return httpx.Response(401)
+
+    route = respx.get(f"{BASE}/p").mock(side_effect=leak_if_authed)
+    report = _report(tmp_path, url=BASE, ev_url=f"{BASE}/p")
+    result = CliRunner().invoke(
+        main, ["replay", report, "--target", BASE, "--header", "Authorization: Bearer secret-tok"]
+    )
+    assert result.exit_code == 0, result.output
+    assert "CONFIRMED" in result.output
+    assert route.calls.last.request.headers["authorization"] == "Bearer secret-tok"
+    assert "secret-tok" not in result.output
+
+
+@respx.mock
+def test_replay_drops_operator_host_header(tmp_path):
+    route = respx.get(f"{BASE}/p").mock(return_value=httpx.Response(200, text="x"))
+    report = _report(tmp_path, url=BASE, ev_url=f"{BASE}/p")
+    CliRunner().invoke(main, ["replay", report, "--target", BASE, "--header", "Host: evil"])
+    assert route.called
+    assert route.calls.last.request.headers["host"] == "127.0.0.1:8000"
+
+
+def test_replay_rejects_malformed_header(tmp_path):
+    report = _report(tmp_path, url=BASE, ev_url=f"{BASE}/p")
+    for bad in ("nocolon", ": value"):
+        result = CliRunner().invoke(main, ["replay", report, "--target", BASE, "--header", bad])
+        assert result.exit_code != 0
+        assert "--header" in result.output

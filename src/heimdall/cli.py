@@ -197,7 +197,12 @@ def list_checks_cmd():
 @click.option("--allow-post", is_flag=True, help="Permit replaying POST requests.")
 @click.option("--unsafe", is_flag=True, help="Permit every method, destructive ones included.")
 @click.option("--insecure", is_flag=True, help="Do not verify TLS certificates.")
-def replay(report, targets, scope_hosts, allow_public, allow_post, unsafe, insecure):
+@click.option(
+    "--header", "extra_headers", multiple=True,
+    help='Header to send on every replayed request, "Name: value" (repeatable). '
+    "Credentials go here; they are never stored in reports.",
+)
+def replay(report, targets, scope_hosts, allow_public, allow_post, unsafe, insecure, extra_headers):
     """Re-issue each finding's evidence request and re-run its matcher.
 
     Scope comes only from --target/--scope, never from the report: a report is
@@ -208,6 +213,14 @@ def replay(report, targets, scope_hosts, allow_public, allow_post, unsafe, insec
             "replay needs --target (or --scope): the hosts it may contact are never "
             "taken from the report file."
         )
+    parsed: dict[str, str] = {}
+    for h in extra_headers:
+        name, sep, value = h.partition(":")
+        name, value = name.strip(), value.strip()
+        if not sep or not name:
+            # Don't echo the value: a mistyped header is usually a credential.
+            raise click.ClickException('--header must be "Name: value"')
+        parsed[name] = value
     load_builtin_checks()
     findings = _load_findings(report)
     scope = Scope.from_targets(list(targets) + list(scope_hosts), allow_public=allow_public)
@@ -217,10 +230,13 @@ def replay(report, targets, scope_hosts, allow_public, allow_post, unsafe, insec
         raise click.ClickException(str(exc)) from exc
     ok = 0
     with HttpClient(scope, unsafe=unsafe, verify_tls=not insecure) as client:
-        from heimdall.checks import ScanContext
+        from heimdall.checks import ScanContext, replay_headers
 
         for t in targets:
             client.adopt_userinfo(t)
+        for name, value in parsed.items():
+            client.register_secret(header=name, value=value)
+        parsed = replay_headers(parsed)  # Host & co. stay per-connection
         for f in findings:
             label = escape(one_line(f"{f.check_id:16} {f.method} {f.path_template}"))
             try:
@@ -236,7 +252,10 @@ def replay(report, targets, scope_hosts, allow_public, allow_post, unsafe, insec
             if method == "POST" and not (allow_post or unsafe):
                 console.print(f"[yellow]BLOCKED (pass --allow-post)[/yellow]  {label}")
                 continue
-            ctx = ScanContext(base_url=strip_userinfo(f.url), client=client)
+            ctx = ScanContext(
+                base_url=strip_userinfo(f.url), client=client,
+                extras={"replay_headers": parsed},
+            )
             try:
                 confirmed = check.replay(f, ctx)
             except ScopeError as exc:
