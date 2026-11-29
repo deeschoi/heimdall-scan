@@ -12,7 +12,6 @@ the OWASP API Top 10 category, and the WSTG test id.
 from __future__ import annotations
 
 import hashlib
-import json
 from dataclasses import asdict, dataclass, field
 from enum import Enum
 from typing import Any, Optional
@@ -109,7 +108,3 @@ def report_rows(doc: Any) -> list[dict]:
     if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows):
         raise ValueError("expected a findings list")
     return rows
-
-
-def findings_to_json(findings: list[Finding], indent: int = 2) -> str:
-    return json.dumps([f.to_dict() for f in findings], indent=indent)

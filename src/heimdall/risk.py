@@ -41,7 +41,6 @@ class AcceptedEntry:
 class FilterStats:
     suppressed: list[Finding] = field(default_factory=list)
     expired_hits: list[Finding] = field(default_factory=list)
-    unknown_fingerprints: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -60,9 +59,7 @@ class RiskRegister:
         index = self.by_fingerprint()
         kept: list[Finding] = []
         stats = FilterStats()
-        seen: set[str] = set()
         for f in findings:
-            seen.add(f.fingerprint)
             entry = index.get(f.fingerprint)
             if entry is None:
                 kept.append(f)
@@ -72,9 +69,6 @@ class RiskRegister:
             else:
                 stats.expired_hits.append(f)
                 kept.append(f)
-        stats.unknown_fingerprints = [
-            e.fingerprint for e in self.entries if e.fingerprint not in seen
-        ]
         return kept, stats
 
 

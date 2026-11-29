@@ -26,7 +26,6 @@ import re
 import httpx
 
 from heimdall.checks import Check, ScanContext, register
-from heimdall.crawler import fill_path
 from heimdall.models import Finding, Severity
 
 # Response fingerprints of common internal/metadata endpoints.
@@ -38,8 +37,6 @@ _METADATA_SIGNS = [
     r"\"AccessKeyId\"",
 ]
 _META_RE = re.compile("|".join(_METADATA_SIGNS), re.IGNORECASE)
-
-_URL_PARAM_RE = re.compile(r"url|uri|link|callback|webhook|target|dest|redirect|fetch|host|api", re.I)
 
 
 @register

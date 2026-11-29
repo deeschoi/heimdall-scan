@@ -63,7 +63,7 @@ def _print_version(ctx: click.Context, _param: click.Parameter, value: bool) -> 
     console.print(f"[#39ff14]{_AUTHOR}[/#39ff14]", highlight=False)
     ctx.exit()
 
-SUITE_DIRS = [Path("benchmarks/suites"), Path.cwd() / "benchmarks" / "suites"]
+SUITE_DIRS = [Path("benchmarks/suites")]
 
 
 def _resolve_suite(name_or_path: str) -> Suite:
