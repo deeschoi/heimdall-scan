@@ -106,6 +106,18 @@ def test_evaluate_rewrites_the_spec_url_for_the_safe_target(tmp_path):
 
 
 @respx.mock
+def test_safe_run_resolves_a_spec_file_relative_to_the_suite(tmp_path, monkeypatch):
+    """A file spec must load for the safe run too, not only from the cwd."""
+    (tmp_path / "spec.json").write_text(json.dumps(SPEC), encoding="utf-8")
+    monkeypatch.chdir(tmp_path.parent)
+    _mock_targets(safe_leaks=True)
+
+    result = evaluate(_suite(tmp_path, openapi="spec.json"), rate_limit=0)
+
+    assert result.safe_fp == 1
+
+
+@respx.mock
 def test_evaluate_skips_the_safe_run_when_no_safe_target(tmp_path):
     _mock_targets(safe_leaks=True)
 

@@ -11,11 +11,12 @@ nothing.
 from __future__ import annotations
 
 import json
+import dataclasses
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Optional
 
-from heimdall.engine import Suite, scan, scan_suite
+from heimdall.engine import Suite, scan_suite
 from heimdall.models import Finding
 
 
@@ -111,14 +112,9 @@ def evaluate(suite: Suite, **scan_overrides) -> EvalResult:
     )
 
     if suite.safe_target:
-        safe = scan(
-            suite.safe_target,
-            suite.safe_checks or suite.checks,
-            openapi=(suite.openapi or "").replace(suite.target, suite.safe_target) or None,
-            auth=suite.auth,
-            hints=suite.hints,
-            payloads_dir=suite.resolve(suite.payloads_dir),
-            exclude=suite.exclude,
+        safe_suite = suite.retarget(suite.safe_target)
+        safe = scan_suite(
+            dataclasses.replace(safe_suite, checks=suite.safe_checks or suite.checks),
             **scan_overrides,
         )
         result.safe_findings = sorted(_finding_key(f) for f in safe)

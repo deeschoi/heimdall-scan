@@ -116,14 +116,11 @@ def scan_cmd(target, suite_name, openapi, checks, fmt, out, scope_hosts, allow_p
     try:
         if suite_name:
             suite = _resolve_suite(suite_name)
+            if target and target != suite.target:
+                suite = suite.retarget(target)
             overrides = {}
             if checks:
                 overrides["checks"] = list(checks)
-            if target and target != suite.target:
-                overrides["target"] = target
-                # Same rewrite eval uses for safe_target (eval/harness.py): keep the spec on the scanned host.
-                if not openapi and suite.openapi and suite.openapi.startswith(("http://", "https://")):
-                    overrides["openapi"] = suite.openapi.replace(suite.target, target)
             if openapi:
                 is_url = openapi.startswith(("http://", "https://"))
                 overrides["openapi"] = openapi if is_url else str(Path(openapi).resolve())  # cwd-relative, not suite-relative
