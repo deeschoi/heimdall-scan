@@ -17,7 +17,7 @@ import dataclasses
 import json
 import sys
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 import click
 from rich.console import Console
@@ -30,7 +30,7 @@ from heimdall.engine import ScanError, Suite, scan, scan_suite
 from heimdall.eval import evaluate
 from heimdall.http_client import HttpClient, strip_userinfo
 from heimdall.models import Finding, Severity, report_rows
-from heimdall.report import render
+from heimdall.report import json_report, render
 from heimdall.report.safe_text import one_line, terminal_safe
 from heimdall.report.trace import TraceLog
 from heimdall.risk import apply_filters, fail_on
@@ -158,7 +158,7 @@ def scan_cmd(target, suite_name, openapi, checks, fmt, out, scope_hosts, allow_p
         else:
             click.echo(report)
 
-    _print_summary(findings, target)
+    _print_summary(findings)
     if errors:
         err.print(f"[red]{len(errors)} check(s) did not run to completion: {', '.join(errors)}[/red]")
     if errors and fail_on_sev:
@@ -321,7 +321,7 @@ def sast_cmd(rules_dir, src_dir, fmt, out, fail_on_sev):
     else:
         _print_report(report) if fmt in ("md", "markdown") else click.echo(report)
 
-    _print_summary(findings, src_dir)
+    _print_summary(findings)
     if fail_on_sev and fail_on(findings, fail_on_sev):
         sys.exit(2)
 
@@ -373,7 +373,7 @@ def gate_cmd(report, accepted_risk, baseline, fail_on_sev, fmt, out):
     else:
         _print_report(rendered) if fmt in ("md", "markdown") else click.echo(rendered)
 
-    _print_summary(findings, target or None)
+    _print_summary(findings)
     if fail_on_sev and fail_on(findings, fail_on_sev):
         sys.exit(2)
 
@@ -389,10 +389,9 @@ def _print_report(text: str) -> None:
     console.print(terminal_safe(text), markup=False, highlight=False)
 
 
-def _print_summary(findings: list[Finding], target: Optional[str]) -> None:
-    counts: dict[str, int] = {}
-    for f in findings:
-        counts[f.severity.value] = counts.get(f.severity.value, 0) + 1
+def _print_summary(findings: list[Finding]) -> None:
+    counts = json_report.summary(findings)
+    del counts["total"]
     parts = [f"{k}={v}" for k, v in sorted(counts.items())]
     err.print(f"[bold]{len(findings)} findings[/bold] " + ("(" + ", ".join(parts) + ")" if parts else ""))
 
