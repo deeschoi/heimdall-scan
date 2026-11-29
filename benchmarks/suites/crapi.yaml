@@ -1,7 +1,8 @@
 # crAPI — second, harder suite (realistic multi-tenant microservice API).
 #
 # The full crAPI stack is expected on http://127.0.0.1:8888 (crapi-web).
-# Its OpenAPI spec ships in the repo: crAPI-main/openapi-spec/crapi-openapi-spec.json
+# Its OpenAPI spec is copied into benchmarks/specs/ (license alongside); run crAPI
+# itself from upstream: https://github.com/OWASP/crAPI
 # MailHog (signup VIN/pincode emails) is on http://127.0.0.1:8025.
 #
 # Auth was built once via the normal signup flow (POST /identity/api/auth/signup)
@@ -13,7 +14,7 @@
 
 name: crapi
 target: http://127.0.0.1:8888
-openapi: ../../crAPI-main/openapi-spec/crapi-openapi-spec.json
+openapi: ../specs/crapi-openapi-spec.json
 expected: ../expected/crapi.json
 payloads_dir: ../payloads
 
