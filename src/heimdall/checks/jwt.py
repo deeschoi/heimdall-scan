@@ -80,8 +80,8 @@ class JwtCheck(Check):
         except Exception:
             ctx.trace("miss", "could not read the token header.")
             return None
-        alg = header.get("alg", "")
-        if not alg.upper().startswith("HS"):
+        alg = header.get("alg") if isinstance(header, dict) else None
+        if not isinstance(alg, str) or not alg.upper().startswith("HS"):
             # alg comes from the target's token: repr() keeps it printable.
             ctx.trace("miss", f"token alg {alg!r} is not HMAC." if alg else "token alg is unknown, not HMAC.")
             return None
@@ -89,22 +89,11 @@ class JwtCheck(Check):
         for secret in ctx.load_payloads("jwt-secrets.txt") or _DEFAULT_SECRETS:
             ctx.trace("step", f"trying secret {secret!r}", verbose=True)
             try:
-                pyjwt.decode(token, secret, algorithms=[alg])
+                # Signature only: claim validity (exp/aud) is irrelevant to the oracle.
+                pyjwt.api_jws.decode(token, secret, algorithms=[alg])
                 return secret
-            except pyjwt.InvalidSignatureError:
-                continue
             except pyjwt.PyJWTError:
-                # expired/other, but signature verified -> still a weak secret
-                try:
-                    pyjwt.decode(
-                        token, secret, algorithms=[alg],
-                        options={"verify_exp": False, "verify_aud": False},
-                    )
-                    return secret
-                except pyjwt.InvalidSignatureError:
-                    continue
-                except pyjwt.PyJWTError:
-                    return secret
+                continue
         ctx.trace("miss", "no wordlist secret verified the signature.")
         return None
 

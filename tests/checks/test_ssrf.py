@@ -116,17 +116,33 @@ def test_unreachable_sink_is_silent(make_ctx):
     assert SsrfCheck().run(_ctx(make_ctx)) == []
 
 
-def test_oracle_recognizes_metadata_signatures():
-    c = SsrfCheck()
-    assert c.oracle(200, "ami-id\nami-launch-index")
-    assert c.oracle(200, '{"instance-id": "i-abc"}')
-    assert c.oracle(200, "iam/security-credentials/ec2-role")
-    assert c.oracle(200, '{"AccessKeyId": "ASIA..."}')
-    assert c.oracle(200, "computeMetadata/v1/")
+def test_fire_rule_recognizes_metadata_signatures():
+    for body in (
+        "ami-id\nami-launch-index",
+        '{"instance-id": "i-abc"}',
+        "iam/security-credentials/ec2-role",
+        '{"AccessKeyId": "ASIA..."}',
+        "computeMetadata/v1/",
+    ):
+        assert SsrfCheck._fired(body, None)
 
 
-def test_oracle_ignores_benign_bodies():
-    c = SsrfCheck()
-    assert not c.oracle(200, '{"title": "Example Domain"}')
-    assert not c.oracle(400, "host not in allowlist")
-    assert not c.oracle(200, "")
+def test_fire_rule_ignores_benign_bodies():
+    for body in ('{"title": "Example Domain"}', "host not in allowlist", ""):
+        assert SsrfCheck._fired(body, None) is None
+
+
+@respx.mock
+def test_replay_uses_the_suite_match(make_ctx):
+    """A finding fired by ``match`` must replay by ``match``, not metadata only."""
+    spec = dict(SPEC, match="MailHog")
+    route = respx.post(f"{BASE}/preview").mock(
+        return_value=httpx.Response(200, text="<title>MailHog</title>")
+    )
+    ctx = _ctx(make_ctx, spec)
+    findings = SsrfCheck().run(ctx)
+    assert len(findings) == 1
+
+    assert SsrfCheck().replay(findings[0], ctx) is True
+    route.mock(return_value=httpx.Response(200, text="nothing here"))
+    assert SsrfCheck().replay(findings[0], ctx) is False

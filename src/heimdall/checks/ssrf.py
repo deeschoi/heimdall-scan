@@ -25,7 +25,7 @@ import re
 
 import httpx
 
-from heimdall.checks import Check, ScanContext, register
+from heimdall.checks import Check, ScanContext, register, replay_request_headers
 from heimdall.models import Finding, Severity
 
 # Response fingerprints of common internal/metadata endpoints.
@@ -78,19 +78,14 @@ class SsrfCheck(Check):
         except httpx.HTTPError:
             ctx.trace("miss", "request failed.")
             return None
-        body = resp.text or ""
-        fired = None
-        detail = ""
-        if match and match in body:
-            fired = f"Injected canary reflected in response: {match!r}"
-            detail = f"match {match!r} came back in the response."
-        elif (meta := _META_RE.search(body)):
-            fired = f"Metadata fingerprint in response: {meta.group(0)!r}"
-            detail = f"metadata fingerprint {meta.group(0)!r} in the response."
-        if not fired:
+        hit = self._fired(resp.text or "", match)
+        if not hit:
             ctx.trace("miss", "server did not fetch the canary.")
             return None
-        ev = ctx.client.evidence_from(resp, matcher=fired)
+        fired, detail = hit
+        ev = ctx.client.evidence_from(
+            resp, matcher=fired, note=f"match={match}" if match else ""
+        )
         finding = Finding(
             check_id=self.id,
             title=self.title,
@@ -110,5 +105,32 @@ class SsrfCheck(Check):
         ctx.trace("hit", detail, finding=finding)
         return finding
 
-    def oracle(self, status: int, body: str) -> bool:
-        return bool(_META_RE.search(body or ""))
+    def replay(self, finding: Finding, ctx: ScanContext) -> bool:
+        """Re-send the canary request and judge it by the same rule as the scan."""
+        if not finding.evidence:
+            return False
+        ev = finding.evidence[0]
+        # Reports from before the note was recorded fall back to metadata-only.
+        match = ev.note.split("match=", 1)[1] if ev.note.startswith("match=") else None
+        resp = ctx.client.request(
+            ev.request_method,
+            ev.request_url,
+            headers=replay_request_headers(ev, ctx),
+            content=ev.request_body,
+        )
+        return self._fired(resp.text or "", match) is not None
+
+    @staticmethod
+    def _fired(body: str, match):
+        """(matcher, trace detail) when the body proves the fetch, else None."""
+        if match and match in body:
+            return (
+                f"Injected canary reflected in response: {match!r}",
+                f"match {match!r} came back in the response.",
+            )
+        if meta := _META_RE.search(body):
+            return (
+                f"Metadata fingerprint in response: {meta.group(0)!r}",
+                f"metadata fingerprint {meta.group(0)!r} in the response.",
+            )
+        return None

@@ -70,7 +70,7 @@ class SqliCheck(Check):
         for ep in ctx.endpoints:
             if ep.method != "GET":
                 continue
-            # Only inject into string-ish path/query params.
+            # Inject into each path/query param, one at a time.
             targets = [(p, "path") for p in ep.path_params] + [
                 (p, "query") for p in ep.query_params
             ]
@@ -83,10 +83,13 @@ class SqliCheck(Check):
             )
             found = None
             last_status = None
-            for payload in payloads:
-                found, status = self._probe(ctx, ep, targets, payload)
-                if status is not None:
-                    last_status = status
+            for target in targets:
+                for payload in payloads:
+                    found, status = self._probe(ctx, ep, target, payload)
+                    if status is not None:
+                        last_status = status
+                    if found:
+                        break
                 if found:
                     findings.append(found)
                     break  # one confirmed injection per endpoint is enough
@@ -97,14 +100,13 @@ class SqliCheck(Check):
                     ctx.trace("miss", f"HTTP {last_status}, no SQL error.")
         return findings
 
-    def _probe(self, ctx, ep, targets, payload):
+    def _probe(self, ctx, ep, target, payload):
+        # Only the target carries the payload, so a strict sibling (e.g. an
+        # integer `limit`) can't reject the request before the query runs.
         path_vals = {p.name: "1" for p in ep.path_params}
         params = {p.name: "1" for p in ep.query_params}
-        for p, loc in targets:
-            if loc == "path":
-                path_vals[p.name] = payload
-            else:
-                params[p.name] = payload
+        param, loc = target
+        (path_vals if loc == "path" else params)[param.name] = payload
         url = ctx.url(fill_path(ep.path_template, path_vals))
         ctx.trace("step", f"sending {payload!r}", verbose=True)
         try:

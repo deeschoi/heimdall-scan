@@ -194,3 +194,22 @@ def test_no_protected_route_configured_skips_the_forgery_probe(make_ctx):
     JwtCheck().run(_ctx(make_ctx, _token(STRONG_SECRET), {"identity": "user_a"}))
 
     assert not route.called
+
+
+def _b64(d: dict) -> str:
+    return base64.urlsafe_b64encode(json.dumps(d).encode()).rstrip(b"=").decode()
+
+
+@pytest.mark.parametrize(
+    "token",
+    [
+        _b64({"alg": "HS256", "typ": "JWT"}) + "." + _b64({"sub": "x"}) + ".not*base64!",
+        _b64({"alg": "hs256"}) + "." + _b64({"sub": "x"}) + ".abc",
+        _b64({"alg": "HS256"}) + "." + _b64({"sub": "x"}),
+        _b64({"alg": 256}) + "." + _b64({"sub": "x"}) + ".abc",
+    ],
+    ids=["garbled-signature", "lowercase-alg", "two-segments", "non-string-alg"],
+)
+def test_unverifiable_token_is_not_a_weak_secret(make_ctx, token):
+    """Only a signature that really verifies counts; parse errors are not hits."""
+    assert JwtCheck()._weak_secret(_ctx(make_ctx, token), token) is None

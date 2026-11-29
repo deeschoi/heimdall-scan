@@ -155,3 +155,9 @@ def test_escalated_ignores_unknown_marker():
 def test_escalated_tolerates_non_json_bodies():
     confirm = SPEC["confirm"]
     assert MassAssignmentCheck._escalated("<html>500</html>", "m1", confirm) is False
+
+
+def test_escalated_without_a_marker_is_false():
+    """No marker must not match objects that simply lack the match field."""
+    body = json.dumps({"users": [{"admin": True}]})
+    assert MassAssignmentCheck._escalated(body, None, SPEC["confirm"]) is False
