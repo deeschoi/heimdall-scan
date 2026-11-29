@@ -103,5 +103,13 @@ class Finding:
         )
 
 
+def report_rows(doc: Any) -> list[dict]:
+    """Finding rows of a parsed JSON report: a bare list, or a dict's "findings"."""
+    rows = doc if isinstance(doc, list) else doc.get("findings", []) if isinstance(doc, dict) else None
+    if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows):
+        raise ValueError("expected a findings list")
+    return rows
+
+
 def findings_to_json(findings: list[Finding], indent: int = 2) -> str:
     return json.dumps([f.to_dict() for f in findings], indent=indent)

@@ -255,3 +255,44 @@ def test_gate_converts_json_report_to_sarif(tmp_path):
     doc = json.loads(out.read_text(encoding="utf-8"))
     assert doc["version"] == "2.1.0"
     assert doc["runs"][0]["results"][0]["ruleId"] == "sqli"
+
+
+def _write_bare_list(path: Path, findings: list[Finding]) -> Path:
+    path.write_text(json.dumps([f.to_dict() for f in findings]), encoding="utf-8")
+    return path
+
+
+def test_gate_reads_bare_list_report(tmp_path):
+    report = _write_bare_list(tmp_path / "r.json", [_finding()])
+    result = CliRunner().invoke(main, ["gate", str(report), "--fail-on", "high"])
+    assert result.exit_code == 2, result.output
+
+
+def test_gate_baseline_accepts_bare_list(tmp_path):
+    old = _finding()
+    report = _write_report(tmp_path / "current.json", [old])
+    prior = _write_bare_list(tmp_path / "prior.json", [old])
+    result = CliRunner().invoke(
+        main, ["gate", str(report), "--baseline", str(prior), "--fail-on", "high"]
+    )
+    assert result.exit_code == 0, result.output
+
+
+def test_gate_rejects_non_list_findings_cleanly(tmp_path):
+    report = tmp_path / "r.json"
+    report.write_text(json.dumps({"findings": {"not": "a list"}}), encoding="utf-8")
+    result = CliRunner().invoke(main, ["gate", str(report)])
+    assert result.exit_code not in (0, None)
+    assert "expected a findings list" in result.output
+    assert "Traceback" not in result.output
+    assert not isinstance(result.exception, AttributeError)
+
+
+def test_gate_rejects_invalid_json_cleanly(tmp_path):
+    report = tmp_path / "r.json"
+    report.write_text("{not json", encoding="utf-8")
+    result = CliRunner().invoke(main, ["gate", str(report)])
+    assert result.exit_code == 1
+    assert str(report) in result.output
+    assert "Traceback" not in result.output
+    assert isinstance(result.exception, SystemExit)
