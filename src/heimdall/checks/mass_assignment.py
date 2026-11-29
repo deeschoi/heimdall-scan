@@ -121,6 +121,8 @@ class MassAssignmentCheck(Check):
 
     @staticmethod
     def _escalated(body: str, marker, confirm: dict) -> bool:
+        if marker is None:  # cur.get(match_field) is None on any object lacking the field
+            return False
         field = confirm["privileged_field"]
         want = confirm["privileged_value"]
         match_field = confirm["match_field"]
