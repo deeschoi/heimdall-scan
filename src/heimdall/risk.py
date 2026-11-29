@@ -17,7 +17,7 @@ from typing import Optional
 
 import yaml
 
-from heimdall.models import Finding, Severity
+from heimdall.models import Finding, Severity, report_rows
 
 _FP_LEN = 12
 
@@ -123,9 +123,8 @@ def diff_baseline(findings: list[Finding], baseline_path: Path) -> list[Finding]
     """Keep findings whose fingerprint is not in a prior JSON report."""
     import json
 
-    doc = json.loads(baseline_path.read_text(encoding="utf-8"))
-    rows = doc.get("findings", doc if isinstance(doc, list) else [])
-    prior = {r.get("fingerprint") for r in rows if isinstance(r, dict)}
+    rows = report_rows(json.loads(baseline_path.read_text(encoding="utf-8")))
+    prior = {r.get("fingerprint") for r in rows}
     return [f for f in findings if f.fingerprint not in prior]
 
 

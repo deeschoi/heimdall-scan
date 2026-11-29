@@ -17,7 +17,7 @@ import dataclasses
 import json
 import sys
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
 import click
 from rich.console import Console
@@ -29,11 +29,11 @@ from heimdall.checks import all_check_ids, get_check, load_builtin_checks
 from heimdall.engine import ScanError, Suite, scan, scan_suite
 from heimdall.eval import evaluate
 from heimdall.http_client import HttpClient, strip_userinfo
-from heimdall.models import Finding, Severity
+from heimdall.models import Finding, Severity, report_rows
 from heimdall.report import render
 from heimdall.report.safe_text import one_line, terminal_safe
 from heimdall.report.trace import TraceLog
-from heimdall.risk import RiskRegisterError, apply_filters, fail_on
+from heimdall.risk import apply_filters, fail_on
 from heimdall.scope import Scope, ScopeError
 
 console = Console()
@@ -295,8 +295,7 @@ def replay(report, targets, scope_hosts, allow_public, allow_post, unsafe, insec
 @click.argument("fingerprint")
 def explain(report, fingerprint):
     """Print a single finding's evidence and matcher."""
-    doc = json.loads(Path(report).read_text(encoding="utf-8"))
-    rows = doc.get("findings", doc if isinstance(doc, list) else [])
+    _, rows = _load_report(report)
     match = next((r for r in rows if r.get("fingerprint", "").startswith(fingerprint)), None)
     if not match:
         raise click.ClickException(f"No finding with fingerprint {fingerprint!r}")
@@ -365,10 +364,7 @@ def correlate_cmd(dast_report, sast_report, fmt, out):
 @click.option("--out", type=click.Path(), help="Write the filtered report. Default: stdout.")
 def gate_cmd(report, accepted_risk, baseline, fail_on_sev, fmt, out):
     """Filter a JSON report through accepted-risk and/or a baseline, then optionally fail-on."""
-    doc = json.loads(Path(report).read_text(encoding="utf-8"))
-    rows = doc.get("findings", doc if isinstance(doc, list) else [])
-    if not isinstance(rows, list):
-        raise click.ClickException(f"{report}: expected a findings list")
+    doc, rows = _load_report(report)
     findings = [_finding_from_dict(r) for r in rows]
     target = doc.get("target", "") if isinstance(doc, dict) else ""
     findings = _apply_filters(findings, accepted_risk=accepted_risk, baseline=baseline)
@@ -429,7 +425,7 @@ def _apply_filters(findings: list[Finding], *, accepted_risk, baseline) -> list[
         findings, stats = apply_filters(
             findings, accepted_risk=accepted_risk, baseline=baseline
         )
-    except RiskRegisterError as exc:
+    except ValueError as exc:  # RiskRegisterError, or a malformed --baseline report
         raise click.ClickException(str(exc)) from exc
     if stats.suppressed:
         err.print(f"[dim]Suppressed {len(stats.suppressed)} accepted-risk finding(s)[/dim]")
@@ -441,12 +437,16 @@ def _apply_filters(findings: list[Finding], *, accepted_risk, baseline) -> list[
     return findings
 
 
+def _load_report(report_path: str) -> tuple[Any, list[dict]]:
+    try:
+        doc = json.loads(Path(report_path).read_text(encoding="utf-8"))
+        return doc, report_rows(doc)
+    except ValueError as exc:  # includes JSONDecodeError
+        raise click.ClickException(f"{report_path}: {exc}") from exc
+
+
 def _load_findings(report_path: str) -> list[Finding]:
-    doc = json.loads(Path(report_path).read_text(encoding="utf-8"))
-    rows = doc.get("findings", doc if isinstance(doc, list) else [])
-    if not isinstance(rows, list):
-        raise click.ClickException(f"{report_path}: expected a findings list")
-    return [_finding_from_dict(r) for r in rows]
+    return [_finding_from_dict(r) for r in _load_report(report_path)[1]]
 
 
 def _finding_from_dict(d: dict) -> Finding:
