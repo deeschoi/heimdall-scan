@@ -222,7 +222,7 @@ three are informative on their own:
 - **Replay stays in scope** — `replay` contacts only hosts named with `--target`/`--scope`, never hosts taken from the report file.
 - **No destructive methods** — only `GET/HEAD/OPTIONS/POST` are sent without `--unsafe`, including in `replay` (which also needs `--allow-post` for POST).
 - **TLS verified** — certificate checks are on unless `--insecure`, for the spec fetch as well.
-- **No credentials in reports** — identity headers and tokens, and `user:pass@` in URLs, are kept out of evidence and reports.
+- **No credentials in reports** — identity headers and tokens, `user:pass@` in URLs, and password-like fields from the suite's login/register bodies (6+ chars), are kept out of evidence and reports.
 - **Untrusted text stays inert** — target and report text is printed with escape sequences shown, not run, and cannot break the Markdown report's structure.
 - **Rate limited** — `--rate-limit` (default 20 rps). Login uses the same client.
 

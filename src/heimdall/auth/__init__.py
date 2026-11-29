@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
-from heimdall.http_client import HttpClient
+from heimdall.http_client import _SENSITIVE_NAME, HttpClient
 
 
 @dataclass
@@ -41,7 +41,18 @@ def _register_and_login(
         login:    { path: /users/v1/login, json: {...},
                     token_field: auth_token, header: Authorization,
                     prefix: "Bearer " }
+
+    Password-like values in the register/login bodies are registered as
+    secrets so they are masked wherever they appear in evidence (e.g. a debug
+    endpoint that dumps users). Values under 6 chars stay visible (see
+    ``_MIN_SECRET_LEN``); a 6+ char password that is also a common word is
+    masked everywhere in the report.
     """
+    for step in (spec.get("register") or {}, spec["login"]):
+        for key, value in (step.get("json") or {}).items():
+            if isinstance(value, str) and _SENSITIVE_NAME.search(key):
+                client.register_secret(value=value)
+
     reg = spec.get("register")
     if reg:
         client.request(

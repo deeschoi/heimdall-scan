@@ -26,8 +26,9 @@ import pytest
 pytest.importorskip("fastapi", reason="vulnapp extra not installed")
 pytest.importorskip("uvicorn", reason="vulnapp extra not installed")
 
-from heimdall.engine import Suite  # noqa: E402
+from heimdall.engine import Suite, scan_suite  # noqa: E402
 from heimdall.eval import evaluate  # noqa: E402
+from heimdall.report import render  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 SUITE = ROOT / "benchmarks" / "suites" / "vulnapp.yaml"
@@ -85,3 +86,10 @@ def test_vulnapp_full_recall_no_false_positives(vulnapp_running):
     assert result.fp == 0, f"unexpected on vulnerable build: {result.unexpected}"
     assert result.safe_fp == 0, f"false positives on hardened build: {result.safe_findings}"
     assert result.tp == 7, f"expected 7 planted bugs, matched {result.tp}"
+
+
+def test_vulnapp_report_has_no_login_passwords(vulnapp_running):
+    # /api/debug/users dumps stored passwords; the suite's own login passwords must be masked.
+    report = render("json", scan_suite(Suite.load(str(SUITE)), rate_limit=0), target="vulnapp")
+    assert "pw_a_123" not in report
+    assert "pw_b_123" not in report
