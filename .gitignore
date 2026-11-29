@@ -12,6 +12,9 @@ dist/
 eval-*.json
 scan-*.json
 report.md
+/markdown
+/report.json
+/vuln_report.txt
 
 # OS / editor
 .DS_Store

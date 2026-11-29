@@ -66,7 +66,6 @@ class SqliCheck(Check):
     def run(self, ctx: ScanContext) -> list[Finding]:
         payloads = ctx.load_payloads("sqli.txt") or _DEFAULT_PAYLOADS
         findings: list[Finding] = []
-        seen: set[str] = set()
 
         for ep in ctx.endpoints:
             if ep.method != "GET":
@@ -85,7 +84,7 @@ class SqliCheck(Check):
             found = None
             last_status = None
             for payload in payloads:
-                found, status = self._probe(ctx, ep, targets, payload, seen)
+                found, status = self._probe(ctx, ep, targets, payload)
                 if status is not None:
                     last_status = status
                 if found:
@@ -98,7 +97,7 @@ class SqliCheck(Check):
                     ctx.trace("miss", f"HTTP {last_status}, no SQL error.")
         return findings
 
-    def _probe(self, ctx, ep, targets, payload, seen):
+    def _probe(self, ctx, ep, targets, payload):
         path_vals = {p.name: "1" for p in ep.path_params}
         params = {p.name: "1" for p in ep.query_params}
         for p, loc in targets:
@@ -115,10 +114,6 @@ class SqliCheck(Check):
         m = _SIG_RE.search(resp.text or "")
         if not m:
             return None, resp.status_code
-        key = f"{ep.method}:{ep.path_template}"
-        if key in seen:
-            return None, resp.status_code
-        seen.add(key)
         ev = ctx.client.evidence_from(
             resp, matcher=f"SQL error signature: {m.group(0)!r} (payload={payload!r})"
         )
