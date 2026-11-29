@@ -9,10 +9,11 @@ keeps a merely-echoed request body from becoming a false positive.
 import json
 
 import httpx
+import pytest
 import respx
 
 from heimdall.checks.mass_assignment import MassAssignmentCheck
-from heimdall.models import Severity
+from heimdall.models import Evidence, Finding, Severity
 
 from .conftest import BASE
 
@@ -132,6 +133,22 @@ def test_unreachable_confirm_step_is_silent(make_ctx):
     respx.get(f"{BASE}/users/_debug").mock(side_effect=httpx.ConnectError("down"))
 
     assert MassAssignmentCheck().run(_ctx(make_ctx)) == []
+
+
+@respx.mock
+def test_replay_without_an_oracle_sends_nothing(make_ctx):
+    """No oracle to judge the response, so replay must not send the request."""
+    route = respx.get(f"{BASE}/users/_debug").mock(return_value=httpx.Response(200))
+    ev = Evidence(request_method="GET", request_url=f"{BASE}/users/_debug")
+    finding = Finding(
+        check_id="mass_assignment", title="t", severity=Severity.HIGH, cwe="", owasp_api="",
+        wstg="", cvss_vector="", method="POST", path_template="/users/register",
+        url=f"{BASE}/users/register", evidence=[ev],
+    )
+
+    with pytest.raises(NotImplementedError):
+        MassAssignmentCheck().replay(finding, make_ctx())
+    assert route.call_count == 0
 
 
 def test_escalated_finds_the_marker_nested_in_a_list():

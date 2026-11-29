@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import sys
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Callable, Optional
 
@@ -54,6 +54,13 @@ class Suite:
             safe_checks=data.get("safe_checks"),
             _base_dir=p.parent,
         )
+
+    def retarget(self, target: str) -> "Suite":
+        """This suite aimed at another host; a spec URL on the old host moves with it."""
+        openapi = self.openapi
+        if openapi and openapi.startswith(("http://", "https://")):
+            openapi = openapi.replace(self.target, target)
+        return replace(self, target=target, openapi=openapi)
 
     def resolve(self, rel: Optional[str]) -> Optional[Path]:
         if not rel:

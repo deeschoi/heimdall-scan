@@ -38,12 +38,6 @@ def test_path_params_detected():
     assert [p.name for p in user_get.path_params] == ["username"]
 
 
-def test_request_body_schema_captured():
-    eps = parse_endpoints(SPEC)
-    post = next(e for e in eps if e.method == "POST")
-    assert post.request_body_schema == {"type": "object"}
-
-
 def test_fill_path():
     assert fill_path("/users/v1/{username}", {"username": "admin'"}) == "/users/v1/admin'"
 

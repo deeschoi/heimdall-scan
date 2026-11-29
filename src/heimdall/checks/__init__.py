@@ -151,6 +151,8 @@ class Check:
         Default implementation re-sends the request and asks the subclass to
         judge the response via :meth:`oracle`.
         """
+        if type(self).oracle is Check.oracle:
+            raise NotImplementedError  # no oracle: don't send a request we can't judge
         if not finding.evidence:
             return False
         ev = finding.evidence[0]
