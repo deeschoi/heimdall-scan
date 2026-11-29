@@ -183,6 +183,38 @@ def test_trace_records_a_miss_and_a_hit_without_changing_findings(make_ctx):
     assert any(e.verbose and e.text.startswith("sending ") for e in events)
 
 
+@respx.mock
+def test_each_parameter_is_injected_on_its_own(make_ctx):
+    """A strict integer sibling must not mask injection in a string param."""
+    spec = {
+        "paths": {
+            "/search": {
+                "get": {
+                    "parameters": [
+                        {"name": "q", "in": "query", "schema": {"type": "string"}},
+                        {"name": "limit", "in": "query", "schema": {"type": "integer"}},
+                    ]
+                }
+            }
+        }
+    }
+
+    def handler(request):
+        params = request.url.params
+        if not params["limit"].isdigit():
+            return httpx.Response(422, json={"detail": "limit must be an integer"})
+        if "'" in params["q"]:
+            return httpx.Response(500, text=SQL_ERROR)
+        return httpx.Response(200, json=[])
+
+    respx.get(f"{BASE}/search").mock(side_effect=handler)
+
+    findings = SqliCheck().run(_ctx(make_ctx, spec))
+
+    assert len(findings) == 1
+    assert findings[0].path_template == "/search"
+
+
 def test_oracle_covers_more_engine_signatures():
     c = SqliCheck()
     assert c.oracle(500, "ORA-00933: SQL command not properly ended")
