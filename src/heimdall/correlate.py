@@ -108,7 +108,8 @@ def render_markdown(result: CorrelationResult) -> str:
         lines.append("## SAST only — static candidate, not confirmed at runtime")
         lines.append("")
         for s in result.sast_only:
-            endpoint = f"{s.method or 'UNKNOWN'} {s.path_template or '(unresolved route)'}"
+            route = s.path_template if s.method != "UNKNOWN" else f"(unresolved route) {s.path_template}"
+            endpoint = f"{s.method or 'UNKNOWN'} {route}"
             lines.append(
                 f"- {md_code(s.check_id)} {md_code(endpoint)} "
                 f"({md_text(s.cwe)}) — {md_code(s.url)}"
