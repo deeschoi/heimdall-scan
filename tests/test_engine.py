@@ -287,10 +287,24 @@ def test_a_broken_check_does_not_abort_the_scan(monkeypatch, capsys):
         return_value=httpx.Response(200, json={"token": "leaked"})
     )
 
-    findings = scan(BASE, ["boom", "exposure"], openapi=SPEC_URL, rate_limit=0)
+    errors: list[str] = []
+    findings = scan(BASE, ["boom", "exposure"], openapi=SPEC_URL, rate_limit=0, errors=errors)
 
     assert [f.check_id for f in findings] == ["exposure"]
     assert "check boom errored: check exploded" in capsys.readouterr().err
+    assert errors == ["boom"]
+
+
+@respx.mock
+def test_errors_list_untouched_on_clean_scan():
+    _mock_spec()
+    respx.get(f"{BASE}/createdb").mock(return_value=httpx.Response(404, text="no"))
+    respx.get(f"{BASE}/users/v1/_debug").mock(
+        return_value=httpx.Response(200, json={"token": "leaked"})
+    )
+    errors: list[str] = []
+    scan(BASE, ["exposure"], openapi=SPEC_URL, rate_limit=0, errors=errors)
+    assert errors == []
 
 
 def test_scan_rejects_an_unknown_check():

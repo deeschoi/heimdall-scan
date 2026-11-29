@@ -108,8 +108,13 @@ def scan(
     verify_tls: bool = True,
     exclude: Optional[list[str]] = None,
     on_trace: Optional[Callable[[TraceEvent], None]] = None,
+    errors: Optional[list[str]] = None,
 ) -> list[Finding]:
-    """Run the given checks against ``target`` and return findings."""
+    """Run the given checks against ``target`` and return findings.
+
+    If ``errors`` is given, the id of every check that was blocked or raised is
+    appended to it, so callers can tell "no findings" from "could not test".
+    """
     load_builtin_checks()
     is_spec_url = bool(openapi) and str(openapi).startswith(("http://", "https://"))
     # The spec URL is operator-named (flag or suite), so its host:port is in scope.
@@ -162,8 +167,12 @@ def scan(
                 raise
             except PermissionError as exc:
                 print(f"[warn] check {cid} blocked: {exc}", file=sys.stderr)
+                if errors is not None:
+                    errors.append(cid)
             except Exception as exc:  # a broken check must not abort the scan
                 print(f"[warn] check {cid} errored: {exc}", file=sys.stderr)
+                if errors is not None:
+                    errors.append(cid)
 
     # De-duplicate on fingerprint.
     unique: dict[str, Finding] = {}
