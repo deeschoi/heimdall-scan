@@ -18,6 +18,7 @@ from __future__ import annotations
 import json
 import re
 
+from heimdall import __version__
 from heimdall.models import Finding
 
 
@@ -42,7 +43,7 @@ def render(findings: list[Finding], target: str = "") -> str:
             "driver": {
                 "name": "heimdall",
                 "informationUri": "https://github.com/dee/heimdall",
-                "version": "0.1.29",
+                "version": __version__,
                 "rules": list(rules_by_id.values()),
             }
         },
