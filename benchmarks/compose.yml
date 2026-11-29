@@ -6,7 +6,7 @@
 #   docker compose -f benchmarks/compose.yml up -d
 #
 # VAmPI is run twice: vulnerable=1 (scored) and vulnerable=0 (false-positive
-# control). crAPI has its own large compose at crAPI-main/deploy/docker.
+# control). crAPI has its own large compose upstream (OWASP/crAPI, deploy/docker).
 #
 # Every port is published on 127.0.0.1 only: these targets are vulnerable on
 # purpose, and a bare "8000:8000" would expose them (vulnapp's SSRF included)

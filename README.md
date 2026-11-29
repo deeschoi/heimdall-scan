@@ -158,12 +158,14 @@ heimdall gate o.json --accepted-risk accepted-risk.yml --fail-on high
 
 ## Benchmarks (crAPI)
 
-crAPI's own stack (`crAPI-main/deploy/docker`) is heavier than VAmPI's — it's a
-multi-service microservice app with email/OTP signup via MailHog — so it isn't
-wired into `benchmarks/compose.yml`. Bring it up with crAPI's own compose file,
-then:
+crAPI's own stack is heavier than VAmPI's — it's a multi-service microservice
+app with email/OTP signup via MailHog — so it isn't wired into
+`benchmarks/compose.yml`. Bring it up from upstream (only its OpenAPI spec is
+copied here, in `benchmarks/specs/`), then:
 
 ```bash
+git clone https://github.com/OWASP/crAPI ../crAPI    # outside this repo
+(cd ../crAPI/deploy/docker && docker compose pull && docker compose -f docker-compose.yml --compatibility up -d)
 heimdall eval crapi    # precision / recall / F1 vs benchmarks/expected/crapi.json
 heimdall scan --suite crapi --format md
 ```

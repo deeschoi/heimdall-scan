@@ -205,7 +205,7 @@ def md_fence(content: str, info: str = "") -> str:
 3. **Gates.** Run `pytest`, `heimdall eval vulnapp`, `heimdall eval vampi` and the crAPI suite.
    All must stay at P/R 1.00 and 0 safe-FP.
 4. **Rescan.** On a clean tree, run `/claude-security` again with the same scope (everything except
-   `crAPI-main/`) to confirm the findings are gone, and to get suggested patches for anything left.
+   the vendored crAPI tree, since removed) to confirm the findings are gone, and to get suggested patches for anything left.
 
 ## Suggested commit sequence
 
